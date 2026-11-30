@@ -10,11 +10,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 import matchers.DefectMatcher;
 import org.eolang.parser.EoSyntax;
 import org.hamcrest.MatcherAssert;
 import org.hamcrest.Matchers;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,6 +29,22 @@ import org.junit.jupiter.api.extension.ExtendWith;
 @ExtendWith(MktmpResolver.class)
 @SuppressWarnings("JTCOP.RuleEveryTestHasProductionClass")
 final class WpaIntegrationTest {
+
+    /**
+     * Load the parser and the lints once, before the tests, so that
+     * the first test doesn't spend its timeout on this.
+     */
+    @BeforeAll
+    static void warmUp() throws IOException {
+        new Program(
+            Collections.singletonMap(
+                "warm",
+                new EoSyntax(
+                    String.join(System.lineSeparator(), "# Warm.", "", "[] > warm")
+                ).parsed()
+            )
+        ).defects();
+    }
 
     @Test
     @Timeout(value = 10, unit = TimeUnit.SECONDS)
