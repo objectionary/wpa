@@ -19,6 +19,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import org.cactoos.iterable.Sticky;
 import org.cactoos.list.ListOf;
@@ -150,9 +151,22 @@ public final class Program {
     private static Map<String, XML> discover(
         final Iterable<Path> dirs
     ) throws IOException {
-        final Map<String, XML> map = new HashMap<>(0);
+        final Collection<Path> roots = new LinkedHashSet<>(0);
         for (final Path dir : dirs) {
-            map.putAll(Program.discover(dir));
+            roots.add(dir.toAbsolutePath().normalize());
+        }
+        final Map<String, XML> map = new HashMap<>(0);
+        for (final Path dir : roots) {
+            for (final Map.Entry<String, XML> entry : Program.discover(dir).entrySet()) {
+                if (map.putIfAbsent(entry.getKey(), entry.getValue()) != null) {
+                    throw new IllegalArgumentException(
+                        String.format(
+                            "The source '%s' in '%s' duplicates the same source in another directory",
+                            entry.getKey(), dir
+                        )
+                    );
+                }
+            }
         }
         return map;
     }

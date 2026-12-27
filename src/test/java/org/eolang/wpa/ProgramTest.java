@@ -176,6 +176,28 @@ final class ProgramTest {
     }
 
     @Test
+    void rejectsSameSourceInTwoRoots(@Mktmp final Path dir) throws IOException {
+        final String text = String.join(
+            System.lineSeparator(),
+            "# Sample.",
+            "",
+            "+package org.eolang",
+            "",
+            "[] > sample"
+        );
+        Assertions.assertThrows(
+            IllegalArgumentException.class,
+            () -> new Program(
+                new ListOf<>(
+                    this.withSource(dir.resolve("first"), "org/eolang/sample.xmir", text),
+                    this.withSource(dir.resolve("second"), "org/eolang/sample.xmir", text)
+                )
+            ),
+            "The source from the second root silently replaced the one from the first root"
+        );
+    }
+
+    @Test
     void createsProgramWithoutOneLint(@Mktmp final Path dir) throws IOException {
         MatcherAssert.assertThat(
             "Defects for disabled lint are not empty, but should be",
