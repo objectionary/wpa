@@ -53,9 +53,24 @@ public final class Program {
     );
 
     /**
+     * Collection of WPA checks, post-processing the defects
+     * found by the lints.
+     */
+    private static final Iterable<Check> CHECKS = new ListOf<>(
+        new UnlintNonExistingCheck()
+    );
+
+    /**
      * Lints to use.
      */
     private final Iterable<Lint> lints;
+
+    /**
+     * Names of the checks excluded via {@link #without(String...)}.
+     * Lints are filtered from the {@link #lints} iterable already,
+     * this collection is only used to skip the checks.
+     */
+    private final Collection<String> excluded;
 
     /**
      * The program package of XMIR files.
@@ -91,7 +106,7 @@ public final class Program {
      * @param map The map with them
      */
     public Program(final Map<String, XML> map) {
-        this(map, Program.WPA);
+        this(map, Program.WPA, new ListOf<>());
     }
 
     /**
@@ -102,11 +117,13 @@ public final class Program {
      *
      * @param map The map with them
      * @param list The lints
+     * @param exld Names of the excluded checks
      * @checkstyle ConstructorsCodeFreeCheck (5 lines)
      */
-    Program(final Map<String, XML> map, final Iterable<Lint> list) {
+    Program(final Map<String, XML> map, final Iterable<Lint> list, final Collection<String> exld) {
         this.pkg = Collections.unmodifiableMap(new LinkedHashMap<>(map));
         this.lints = list;
+        this.excluded = exld;
     }
 
     /**
@@ -116,11 +133,16 @@ public final class Program {
      * @return Program analysis without specifics names
      */
     public Program without(final String... names) {
-        return new Program(this.pkg, new WpaWithout(names));
+        return new Program(this.pkg, new WpaWithout(names), new ListOf<>(names));
     }
 
     /**
      * Find all possible defects in the EO program.
+     *
+     * <p>First, all lints are run over the whole package. Then the
+     * defects they found are filtered by the {@code +unlint} metas,
+     * and finally the {@link Check checks} post-process the
+     * raw defects found by the lints.</p>
      *
      * @return All defects found
      * @see <a href="https://news.eolang.org/2022-11-25-xmir-guide.html">
@@ -129,10 +151,10 @@ public final class Program {
      * @see <a href="https://www.eolang.org/XMIR.xsd">XMIR schema</a>
      */
     public Collection<Defect> defects() {
-        final Collection<Defect> messages = new ArrayList<>(0);
+        final Collection<Defect> found = new ArrayList<>(0);
         for (final Lint lint : this.lints) {
             try {
-                messages.addAll(new ScopedDefects(lint.defects(this.pkg), "W"));
+                found.addAll(lint.defects(this.pkg));
             } catch (final IOException exception) {
                 throw new IllegalStateException(
                     String.format(
@@ -144,7 +166,13 @@ public final class Program {
                 );
             }
         }
-        return messages;
+        final Collection<Defect> defects = new Unlinted(found, this.pkg);
+        for (final Check check : Program.CHECKS) {
+            if (!this.excluded.contains(check.name())) {
+                defects.addAll(check.defects(this.pkg, found));
+            }
+        }
+        return new ScopedDefects(defects, "W");
     }
 
     private static Map<String, XML> discover(

@@ -274,6 +274,32 @@ final class ProgramTest {
     }
 
     @Test
+    void doesNotAllowUnlintingTheNonExistingDefectCheckItself() throws IOException {
+        MatcherAssert.assertThat(
+            "The +unlint meta of the check itself must not suppress its defects",
+            new Program(
+                new MapOf<>(
+                    "f",
+                    new EoSyntax(
+                        String.join(
+                            System.lineSeparator(),
+                            "# F.",
+                            "",
+                            "+unlint unlint-non-existing-defect",
+                            "+unlint object-is-not-unique",
+                            "",
+                            "[] > f"
+                        )
+                    ).parsed()
+                )
+            ).defects().stream()
+                .filter(defect -> defect.rule().startsWith("unlint-non-existing-defect"))
+                .collect(Collectors.toList()),
+            Matchers.iterableWithSize(1)
+        );
+    }
+
+    @Test
     void doesNotRunUnlintNonExistingDefectWhenExcluded() throws IOException {
         MatcherAssert.assertThat(
             "unlint-non-existing-defect should produce no defects when excluded via without()",
