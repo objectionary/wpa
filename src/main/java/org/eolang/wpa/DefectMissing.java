@@ -4,12 +4,9 @@
  */
 package org.eolang.wpa;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
-import org.cactoos.set.SetOf;
 
 /**
  * Is defect missing?
@@ -24,48 +21,26 @@ final class DefectMissing implements Function<String, Boolean> {
     private final Map<String, List<Integer>> defects;
 
     /**
-     * Excluded lints.
-     */
-    private final Collection<String> excluded;
-
-    /**
      * Ctor.
      *
      * @param present Present defects
-     * @param exld Excluded lints
      */
-    DefectMissing(final Map<String, List<Integer>> present, final Collection<String> exld) {
+    DefectMissing(final Map<String, List<Integer>> present) {
         this.defects = present;
-        this.excluded = exld;
     }
 
     @Override
     public Boolean apply(final String unlint) {
-        final boolean missing;
         final String[] split = unlint.split(":", -1);
         final String name = split[0];
         final List<Integer> lines = this.defects.get(name);
+        final boolean missing;
         if (unlint.matches(String.format("%s:\\d+-\\d+", name))) {
-            if (lines == null) {
-                missing = !this.excluded.contains(name);
-            } else {
-                missing = !lines.stream().allMatch(new UnlintInRange(unlint));
-            }
+            missing = lines == null || !lines.stream().allMatch(new UnlintInRange(unlint));
+        } else if (split.length > 1) {
+            missing = lines == null || !lines.contains(Integer.parseInt(split[1]));
         } else {
-            final Set<String> names;
-            if (this.defects != null) {
-                names = this.defects.keySet();
-            } else {
-                names = new SetOf<>();
-            }
-            if (split.length > 1) {
-                missing = (!names.contains(name)
-                    || lines == null
-                    || !lines.contains(Integer.parseInt(split[1])))
-                    && !this.excluded.contains(name);
-            } else {
-                missing = !names.contains(name) && !this.excluded.contains(name);
-            }
+            missing = lines == null;
         }
         return missing;
     }
